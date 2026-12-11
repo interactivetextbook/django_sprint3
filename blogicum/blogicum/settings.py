@@ -20,7 +20,6 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'blog.apps.BlogConfig',
     'pages.apps.PagesConfig',
-    'core.apps.CoreConfig',
 
 ]
 
@@ -80,14 +79,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-# Надо исправить:
-# По ТЗ админка на русском обязательна, так что нужно тут установить ru-RU.
-LANGUAGE_CODE = 'ru-RU'
+LANGUAGE_CODE = 'ru'
 
-# Можно лучше:
-# Так же предлагаем найти тут свой город или Москву -
-# https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
-TIME_ZONE = 'Asia/Irkutsk'
+TIME_ZONE = 'UTC'
 
 USE_I18N = True
 

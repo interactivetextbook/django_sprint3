@@ -1,14 +1,8 @@
-{% extends "base.html" %}
+{% extends 'base.html' %}
 {% block title %}
-  Публикации в категории «{{ category.title }}»
+  {# Надо исправить: Соблюдаем отступы: контент внутри блока на 2 пробела вправо, аналогично ниже #}
+  Публикации в категории -  {{ category_slug }}
 {% endblock %}
 {% block content %}
-<h1>Публикации в категории «{{ category.title }}»</h1>
-<p class="mb-5">{{ category.description }}</p>
-{% for post in post_list %}
-  <article class="mb-5">  
-    {% include "includes/post_card.html" %}
-  </article>   
-{% endfor %}
-
+  <h1>Публикации в категории - {{ category_slug }}</h1>
 {% endblock %}

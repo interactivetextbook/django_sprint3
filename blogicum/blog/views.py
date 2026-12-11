@@ -1,70 +1,91 @@
-from django.shortcuts import get_object_or_404, render
-# Можно лучше:
-# При использовании часового пояса отличного от UTC, будет
-# выскакивать warning, поэтому лучше заменить время на это
-# from django.utils import timezone и использовать timezone вместо datetime.
-from django.utils.timezone import now
+from typing import Union
 
-from core.constants import POSTS_BY_PAGE
-from .models import Category, Post
+from django.http import HttpResponse, HttpRequest, Http404
+from django.shortcuts import render
+
+# Можно лучше: Для того чтобы освежить в памяти тайпинг,
+# предлагаем протайпить эту константу
+posts: list[dict[str, Union[int, str]]] = [
+    {
+        'id': 0,
+        'location': 'Остров отчаянья',
+        'date': '30 сентября 1659 года',
+        'category': 'travel',
+        'text': '''Наш корабль, застигнутый в открытом море
+                страшным штормом, потерпел крушение.
+                Весь экипаж, кроме меня, утонул; я же,
+                несчастный Робинзон Крузо, был выброшен
+                полумёртвым на берег этого проклятого острова,
+                который назвал островом Отчаяния.''',
+    },
+    {
+        'id': 1,
+        'location': 'Остров отчаянья',
+        'date': '1 октября 1659 года',
+        'category': 'not-my-day',
+        'text': '''Проснувшись поутру, я увидел, что наш корабль сняло
+                с мели приливом и пригнало гораздо ближе к берегу.
+                Это подало мне надежду, что, когда ветер стихнет,
+                мне удастся добраться до корабля и запастись едой и
+                другими необходимыми вещами. Я немного приободрился,
+                хотя печаль о погибших товарищах не покидала меня.
+                Мне всё думалось, что, останься мы на корабле, мы
+                непременно спаслись бы. Теперь из его обломков мы могли бы
+                построить баркас, на котором и выбрались бы из этого
+                гиблого места.''',
+    },
+    {
+        'id': 2,
+        'location': 'Остров отчаянья',
+        'date': '25 октября 1659 года',
+        'category': 'not-my-day',
+        'text': '''Всю ночь и весь день шёл дождь и дул сильный
+                порывистый ветер. 25 октября.  Корабль за ночь разбило
+                в щепки; на том месте, где он стоял, торчат какие-то
+                жалкие обломки,  да и те видны только во время отлива.
+                Весь этот день я хлопотал  около вещей: укрывал и
+                укутывал их, чтобы не испортились от дождя.''',
+    },
+]
+# Надо исправить: Так как в списке выше порядок постов не гарантирован,
+# нужно либо каждый раз перебирать список, что плохо,
+# либо один раз сделать словарь, в котором ключ - id поста,
+# а значение - сам post
+POSTS_BY_ID = {post['id']: post for post in posts}
 
 
-# Надо исправить:
-# Вызов now() на уровне модуля недопустим.
-# POSTS = Post.objects.filter(..., pub_date__lt=now(),) Так делать нельзя.
-# NOW = now()
-
-# Надо исправить:
-# Выносим повторяющийся код в функцию.
-# Можно лучше:
-# Можно рассказать про менеджеры моделей и queryset и вынести туда.
-def filtered_select_posts(posts):
-    # Можно лучше: Тут может быть queryset, а может быть Post.objects,
-    # лучше так, как тут, но нужно рассказать про эту версию.
+def index(request: HttpRequest) -> HttpResponse:
     # Можно лучше:
-    # Студенты проходили в теории оптимизацию запросов, напоминаем им об этом.
-    # https://django.fun/tutorials/select_related-i-prefetch_related-v-django/
-    return posts.select_related(
-        'author', 'category', 'location'
-    ).filter(
-        is_published=True,
-        pub_date__lt=now(),
-        category__is_published=True,
-    )
+    # Контекст и шаблон подставляем непосредственно в вызов,
+    # чтобы не создавать одноразовые переменные
+    return render(request, 'blog/index.html', {'posts': posts[::-1]})
 
 
-def index(request):
-    post_list = filtered_select_posts(Post.objects)[:POSTS_BY_PAGE]
-    # Надо исправить:
-    # Тут чаще всего есть и сортировка и срез 5 постов, убираем сортировку
-    # в модель, а срез в константу.
-    return render(request, 'blog/index.html', {'post_list': post_list})
+def post_detail(request: HttpRequest, post_id: int) -> HttpResponse:
+    # Нужно исправить:
+    # Сейчас в браузере можно случайно перейти например на 4 пост
+    # (вбивая 3 и ошибиться нажать 4), которого нет, тогда мы получим
+    # 500 ошибку - нужно переделать так, чтобы получить не 500 ошибку, а 404.
+    #
+    # Можно сделать так:
+    # if есть проблема:
+    #     raise <Исключение>('<описание проблемы>')
+    #
+    # Нам нужно подобрать верный "тип исключения" для проблемной ситуации
+    # из штатных типов с текстом. Для этого подойдет `Http404`.
+    # Пока приходиться делать эту работу самим, дальше когда появится база,
+    # это будет делать django.
+    #
+    # Тут важно рассказать студентам, что такое Http404,
+    # т.к. они про него не знают.
+    if post_id not in POSTS_BY_ID:
+        raise Http404(f'Пост {post_id} не найден.')
+    return render(request, 'blog/detail.html', {'post': POSTS_BY_ID[post_id]})
 
 
-def post_detail(request, post_id):
-    # Надо исправить:
-    # Тут студенты часто в get_object_or_404 вставляют еще и filter,
-    # объясняем им, что шорткат может принимать так же несколько аргументов.
-    # Надо исправить:
-    # ВНИМАНИЕ! Студенты любят писать тут .values(), он тут не нужен,
-    # обсуждение тут https://app.pachca.com/chats?thread_id=1960571
-    post = get_object_or_404(
-        filtered_select_posts(Post.objects),
-        id=post_id
-    )
-    return render(request, 'blog/detail.html', {'post': post})
-
-
-def category_posts(request, category_slug):
-    category = get_object_or_404(
-        Category, slug=category_slug, is_published=True
-    )
+def category_posts(request: HttpRequest, category_slug: str) -> HttpResponse:
     # Можно лучше:
-    # Напоминаем, что достать посты можно из категории, используя related_name.
-    post_list = filtered_select_posts(category.posts)
-    # Надо исправить:
-    # Фильтрация по категории должна происходить по объекту, а не по слаг.
-    return render(request, 'blog/category.html', {
-        'post_list': post_list,
-        'category': category
-    })
+    # Контекст и шаблон подставляем непосредственно в вызов,
+    # чтобы не создавать одноразовые переменные
+    return render(request, 'blog/category.html',
+                  {'category_slug': category_slug})
